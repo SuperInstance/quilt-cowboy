@@ -50,10 +50,14 @@ DI = os.environ.get("DEEPINFRA_TOKEN", "")
 DS = os.environ.get("DEEPSEEK_TOKEN", "")
 GM = os.environ.get("GEMINI_TOKEN", "")
 
-WORKLOG = Path("/workspace/quilt-cowboy/cowboy_worklog_v3.jsonl")
+# The lab's folder where it exists, otherwise the folder this file is in.
+ROOT = Path("/workspace/quilt-cowboy")
+if not ROOT.is_dir():
+    ROOT = Path(__file__).resolve().parent
+WORKLOG = ROOT / "cowboy_worklog_v3.jsonl"
 WORKLOG.parent.mkdir(parents=True, exist_ok=True)
 
-PAPERS_DIR = Path("/workspace/quilt-cowboy/cowboy_papers")
+PAPERS_DIR = ROOT / "cowboy_papers"
 PAPERS_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -770,14 +774,14 @@ voice_b_time_s: {adv['voice_b']['time']}
 
 # ---------------------- daemon / drain ----------------------
 
-def daemon_loop(sleep_s: int = 5, frontier_file: str = "/workspace/quilt-cowboy/frontier_queue_aviation.jsonl"):
+def daemon_loop(sleep_s: int = 5, frontier_file: str = str(ROOT / "frontier_queue_aviation.jsonl")):
     print(f"=== cowboy v3 daemon: draining {frontier_file} ===", file=sys.stderr)
     queue = Path(frontier_file)
     if not queue.exists():
         print(f"  ERROR: {frontier_file} not found", file=sys.stderr)
         return
     processed_topics = set()
-    proc_file = Path("/workspace/quilt-cowboy/cowboy_processed_topics_v3.json")
+    proc_file = ROOT / "cowboy_processed_topics_v3.json"
     if proc_file.exists():
         try:
             processed_topics = set(json.loads(proc_file.read_text()))
@@ -816,7 +820,7 @@ def daemon_loop(sleep_s: int = 5, frontier_file: str = "/workspace/quilt-cowboy/
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--daemon", action="store_true")
-    p.add_argument("--frontier", default="/workspace/quilt-cowboy/frontier_queue_aviation.jsonl")
+    p.add_argument("--frontier", default=str(ROOT / "frontier_queue_aviation.jsonl"))
     p.add_argument("--sleep", type=int, default=5)
     p.add_argument("--one", help="run a single topic (for testing) and print the paper")
     args = p.parse_args()
