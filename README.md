@@ -13,10 +13,14 @@
   <img src="docs/images/hero-quilt-cowboy.svg" width="640" alt="A frontier cowboy at dawn on a horse, holding a leather-bound ledger; in the sky above, a faint hash-chained trail of glowing notches (morning, retire, promote, note) arcs from yesterday's sunset on the left to today's sunrise on the right; below, the cowboy's shadow reaches for a fence labeled wilson.json, linucb.json, cowboy.jsonl">
 </p>
 
+**What runs:** the rider itself, `src/quilt_cowboy/` (morning, hash-chained memory, reactor, `cowboy` command), and the JEV substance gate.
+**What is a workshop:** the orchestrator, pipeline and experiment scripts at the top of the repo. They expect paths under `/workspace` and LLM provider keys; this page does not cover them.
+**What is writing:** `cowboy_papers/` and its siblings, and the essays in the other `.md` files.
+
 ## The JEV Substance Gate
 
 The admission proxy used to be length alone: a paper over 300 chars
-entered the canon. `RD_QUILT_3_0.md` admits the stand-in. This branch
+entered the canon. `RD_QUILT_3_0.md` admits the stand-in. The gate
 replaces it with the fleet's substance noul, sourced from
 **SuperInstance/jev-quilt** (protocol + 0.6 admit threshold) and judged
 live through any duck-typed backend exposing `available()` +
@@ -26,7 +30,7 @@ live through any duck-typed backend exposing `available()` +
 python3 -m unittest tests.test_jev_substance_gate -v   # 11 pins
 ```
 
-Every `cowboy_worklog_v3.jsonl` entry now carries `jev_substance` and
+Every new `cowboy_worklog_v3.jsonl` entry written by `cowboy_orchestrator_v3.py` carries `jev_substance` and
 `jev_admitted`. Default is meter mode (refused papers are flagged, not
 silenced — abstention is not condemnation). Set `COWBOY_JEV_ENFORCE=1`
 to hard-hold: refused papers are not canon-logged at all.
@@ -38,7 +42,9 @@ Skip everything below the **TL;DR** and just do this:
 ```bash
 git clone https://github.com/SuperInstance/quilt-cowboy
 cd quilt-cowboy
-PYTHONPATH=src python3 -m unittest tests.test_cowboy tests.test_cowboy_reactor
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e .          # also fetches quilt-bus from GitHub
+python3 -m unittest tests.test_cowboy tests.test_cowboy_reactor
 ```
 
 You will see **27 tests** run in well under a second. They cover
@@ -87,9 +93,10 @@ The whole story is here:
 The fix is small, simple, and ancient: **a rider who reads the
 witness every morning and writes what they learned**. That's
 the secret of `Cowboy.run_morning()`. The morning reads
-`witness.jsonl`, aggregates by model, applies Wilson
-thresholds, and writes `cowboy.jsonl` with hash-chained
-actions.
+the witness events you hand it (a `plugin` or `deckhand`
+object; on its own, the CLI has none to read), aggregates by
+model, applies Wilson thresholds, and writes `cowboy.jsonl`
+with hash-chained actions.
 
 For **earned-keep** (the rider pins a winner), Wilson lower
 bound must be `>= 0.5` with `n >= 5`. For **retire** (the rider
@@ -105,16 +112,15 @@ morning is careful. Both are the rider.
 
 For **trust** (the rider's actions can't be silently rewritten),
 the cowboy's memory is **hash-chained**. Each action's hash
-includes the previous action's hash. A single byte changed
-breaks the chain. The rider's history is auditable forever.
+includes the previous action's hash. An edited entry breaks
+the chain unless every hash after it is redone too. The
+rider's history can be checked at any time.
 
 ```python
-import sys
-sys.path.insert(0, "/workspace/quilt-cowboy/src")
 from quilt_cowboy import Cowboy, CowboyAction, MorningReport
 
 # The rider knows the standard Quilt state directory.
-cowboy = Cowboy(state_dir="/var/quilt/cowboy-state")
+cowboy = Cowboy(state_dir="cowboy-state")
 
 # 1. The rider runs the morning.
 report = cowboy.run_morning()
@@ -167,8 +173,8 @@ Look at the diagram. Three ideas:
    rider.**
 
 3. **The rider's memory is the audit trail.** The cowboy's
-   `cowboy.jsonl` is hash-chained, append-only, and never
-   rewritten. The chain can be verified at any time. The
+   `cowboy.jsonl` is hash-chained, and the code only ever
+   appends to it. The chain can be verified at any time. The
    rider's history is the substrate's claim that yesterday
    happened. The cowboy is honest. The cowboy is small.
    The cowboy is forever.
@@ -208,7 +214,7 @@ combination is the substrate's heartbeat.
 
 ```python
 from quilt_cowboy import Cowboy
-cowboy = Cowboy(state_dir="/var/quilt/cowboy-state")
+cowboy = Cowboy(state_dir="cowboy-state")
 report = cowboy.run_morning()
 ```
 
@@ -241,7 +247,7 @@ applies learned policies and writes a summary.
 
 ```python
 from quilt_cowboy import CowboyMemory, CowboyAction
-mem = CowboyMemory("/var/quilt/cowboy-state/cowboy.jsonl")
+mem = CowboyMemory("cowboy-state/cowboy.jsonl")
 mem.append(CowboyAction(kind="retire", target="BROKEN", reason="..."))
 ok, msg = mem.verify_chain()
 ```
@@ -254,7 +260,7 @@ the JSON-serialized action body (minus the hash field). The
 
 `verify_chain()` walks every action, recomputes each hash from
 its body, and checks that `prev_hash` matches the previous
-action's hash. A single byte changed → chain broken → rider
+action's hash. An entry edited by hand → chain broken → rider
 knows.
 
 **Rider equivalent:** the saddlebag. Every action the rider
@@ -339,14 +345,11 @@ rider.
 The rider's full day:
 
 ```python
-import sys
-sys.path.insert(0, "/workspace/quilt-bus/src")
-sys.path.insert(0, "/workspace/quilt-cowboy/src")
 from quilt_bus import EventBus
 from quilt_cowboy import Cowboy, CowboyReactor, CowboyAction
 
 # Initialize the rider, the bus, and the reactor.
-cowboy = Cowboy(state_dir="/var/quilt/cowboy-state")
+cowboy = Cowboy(state_dir="cowboy-state")
 bus = EventBus()
 reactor = CowboyReactor(cowboy, bus, retire_after_failures=3)
 
@@ -375,7 +378,7 @@ ok, msg = cowboy.memory.verify_chain()
 print(f"Chain: {msg}")
 
 # 6. The rider saves the bus for audit.
-bus.save_jsonl("/var/quilt/state/bus.jsonl")
+bus.save_jsonl("cowboy-state/bus.jsonl")
 
 # 7. The rider stops the reactor.
 reactor.stop()
@@ -404,7 +407,7 @@ quilt-cowboy is the CLOCK LAYER — the meta-learner that
 refines the substrate's TICK from the witness's history.
 ```
 
-The rider is **Layer 11 of the polyformalism stack** — the
+The rider is **Layer 12 of the polyformalism stack** — the
 top of the application stack. The other layers:
 
 - **Layer 1 (substrate)** — [quilt-vm-wasm](https://github.com/SuperInstance/quilt-vm-wasm) — the 5 opcodes running in any browser
@@ -462,16 +465,19 @@ The cowboy rides.
 with:
 
 ```bash
-PYTHONPATH=src python3 -m unittest tests.test_cowboy tests.test_cowboy_reactor
+python3 -m unittest tests.test_cowboy tests.test_cowboy_reactor
 ```
 
 | Test group | Count | What it covers |
 |------------|-------|----------------|
-| CowboyMemory | 5 | append, load, verify chain, last_morning, retired/promoted |
-| Cowboy morning | 6 | empty morning, earn-keep, retire, escalate, full round-trip |
-| CowboyAction | 3 | hash determinism, prev_hash chain, FNV-1a64 |
-| CowboyReactor | 8 | subscribe, sliding window, 3-fail rule, no double-retire, stats |
-| CLI | 5 | run, report, state, note, retire |
+| Hash and CowboyAction | 4 | FNV-1a64, hash determinism, dict round-trip |
+| CowboyMemory | 4 | load, append, verify chain, last_morning, retired/promoted |
+| Cowboy morning | 7 | empty morning, earn-keep, retire, escalate, persistence, state, plugin |
+| MorningReport | 2 | markdown with and without entries |
+| CowboyReactor | 10 | subscribe, 3-fail rule, pinned models, stop, stats, threshold |
+
+The JEV gate has its own 11 (`tests.test_jev_substance_gate`), and
+`tests.test_cli` checks the replay command.
 
 ---
 
@@ -517,6 +523,8 @@ CowboyReactor(cowboy: Cowboy, bus: EventBus, retire_after_failures: int = 3)
 
 # CLI
 main()   # entry point: `cowboy run|report|state|note|retire|watch`
+#          state lives in /workspace/cowboy-state if /workspace exists,
+#          else ./cowboy-state (override with --state-dir)
 ```
 
 ---
@@ -528,7 +536,7 @@ main()   # entry point: `cowboy run|report|state|note|retire|watch`
 - **The picker** — [quilt-picker](https://github.com/SuperInstance/quilt-picker) — the view brain the rider refines
 - **The casting** — [quilt-casting](https://github.com/SuperInstance/quilt-casting) — the model brain the rider refines
 - **The bridge** — [quilt-cordis](https://github.com/SuperInstance/quilt-cordis) — the cell-plugin bridge, also a rider of effects
-- **The substrate** — [quilt-substrate](https://github.com/SuperInstance/quilt-substrate) — the 405-test Python substrate the rider refines
+- **The substrate** — [quilt-substrate](https://github.com/SuperInstance/quilt-substrate) — the Python substrate the rider refines
 - **The agent knowledge base** — [agent-knowledge](https://github.com/SuperInstance/agent-knowledge) — 50+ documents on the agent/agent architecture
 - **The model atlas** — [casting-call](https://github.com/SuperInstance/casting-call) — which model to use for which task
 - **The forest of agents** — [ai-forest](https://github.com/SuperInstance/ai-forest) — the wider ecosystem of 100+ repos

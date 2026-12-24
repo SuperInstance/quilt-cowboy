@@ -363,16 +363,20 @@ class Cowboy:
 # CLI
 # ---------------------------------------------------------------------------
 
+def _default_state_dir() -> str:
+    """The fleet's /workspace where it exists, otherwise here."""
+    return "/workspace/cowboy-state" if os.path.isdir("/workspace") else "cowboy-state"
+
 def main():
     parser = argparse.ArgumentParser(prog="cowboy", description="The cowboy: runs the morning, refines the substrate.")
     sub = parser.add_subparsers(dest="cmd")
 
     p_run = sub.add_parser("run", help="Run the morning")
-    p_run.add_argument("--state-dir", default="/workspace/cowboy-state",
+    p_run.add_argument("--state-dir", default=_default_state_dir(),
                           help="Where to store cowboy memory")
 
     p_watch = sub.add_parser("watch", help="Watch the bus in real time (replay mode: --bus-log)")
-    p_watch.add_argument("--state-dir", default="/workspace/cowboy-state",
+    p_watch.add_argument("--state-dir", default=_default_state_dir(),
                             help="Where to store cowboy memory")
     p_watch.add_argument("--bus-log", default=None,
                             help="Optional path to bus.jsonl to replay (for testing)")
@@ -380,19 +384,19 @@ def main():
                             help="Auto-retire after N consecutive failures")
 
     p_report = sub.add_parser("report", help="Print the last morning report")
-    p_report.add_argument("--state-dir", default="/workspace/cowboy-state")
+    p_report.add_argument("--state-dir", default=_default_state_dir())
 
     p_state = sub.add_parser("state", help="Print cowboy state")
-    p_state.add_argument("--state-dir", default="/workspace/cowboy-state")
+    p_state.add_argument("--state-dir", default=_default_state_dir())
 
     p_note = sub.add_parser("note", help="Append a note to cowboy memory")
     p_note.add_argument("text", help="The note text")
-    p_note.add_argument("--state-dir", default="/workspace/cowboy-state")
+    p_note.add_argument("--state-dir", default=_default_state_dir())
 
     p_retire = sub.add_parser("retire", help="Manually retire an alignment")
     p_retire.add_argument("target", help="The alignment (model) to retire")
     p_retire.add_argument("--reason", default="manual")
-    p_retire.add_argument("--state-dir", default="/workspace/cowboy-state")
+    p_retire.add_argument("--state-dir", default=_default_state_dir())
 
     args = parser.parse_args()
 
@@ -406,8 +410,8 @@ def main():
         report = cowboy.run_morning()
         print(report.to_markdown())
     elif args.cmd == "watch":
-        from quilt_substrate.bus import EventBus, BusLogger
-        from quilt_substrate.cowboy_reactor import CowboyReactor
+        from quilt_bus import EventBus, BusLogger
+        from .cowboy_reactor import CowboyReactor
         bus = EventBus()
         reactor = CowboyReactor(cowboy, bus, retire_after_failures=args.retire_after)
         bus.subscribe("cast.observed", BusLogger(stdout=True))
@@ -422,17 +426,8 @@ def main():
                     if not line:
                         continue
                     d = json.loads(line)
-                    e = type("E", (), d)()
-                    e.data = d.get("data", {})
-                    e.topic = d.get("topic", "")
-                    e.source = d.get("source", "")
-                    e.ts = d.get("ts", 0)
-                    # Manually call subscribers
-                    for fn in bus.subscribers.get(e.topic, []):
-                        try:
-                            fn(e)
-                        except Exception:
-                            pass
+                    bus.publish(d.get("topic", ""), source=d.get("source", ""),
+                                data=d.get("data", {}))
                     n += 1
             print(f"\nReplayed {n} events.")
             print(f"Auto-retired: {reactor.stats()['auto_retired']}")
