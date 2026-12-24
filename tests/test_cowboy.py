@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock
 
-sys.path.insert(0, "/workspace/quilt-cowboy/src")
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from quilt_cowboy import (
     Cowboy, CowboyAction, CowboyMemory, MorningReport, fnv1a64,
@@ -236,3 +236,11 @@ def test_cowboy_refines_wilson():
         report = cowboy.run_morning()
         # The model should be in the earned-keep list
         assert "PHI-4" in report.earned_keep
+
+
+def load_tests(loader, standard_tests, pattern):
+    """These are plain functions; hand them to unittest (pytest ignores this)."""
+    import unittest
+    return unittest.TestSuite(
+        unittest.FunctionTestCase(fn) for name, fn in list(globals().items())
+        if name.startswith("test_") and callable(fn))

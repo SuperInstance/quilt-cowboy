@@ -4,8 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock
 
-sys.path.insert(0, "/workspace/quilt-cowboy/src")
-sys.path.insert(0, "/workspace/quilt-bus/src")
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from quilt_bus import EventBus
 from quilt_cowboy import Cowboy, CowboyAction
@@ -159,3 +158,11 @@ def test_reactor_retire_threshold_configurable():
         bus.publish("cast.observed", source="plugin",
                        data={"model": "X", "success": False})
         assert reactor.is_retired("X")
+
+
+def load_tests(loader, standard_tests, pattern):
+    """These are plain functions; hand them to unittest (pytest ignores this)."""
+    import unittest
+    return unittest.TestSuite(
+        unittest.FunctionTestCase(fn) for name, fn in list(globals().items())
+        if name.startswith("test_") and callable(fn))
