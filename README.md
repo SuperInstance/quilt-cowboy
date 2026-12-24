@@ -477,13 +477,13 @@ python3 -m unittest tests.test_cowboy tests.test_cowboy_reactor
 | CowboyReactor | 10 | subscribe, 3-fail rule, pinned models, stop, stats, threshold |
 
 The JEV gate has its own 11 (`tests.test_jev_substance_gate`), and
-`tests.test_cli` checks the replay command.
+`tests.test_cli` checks the commands.
 
 ---
 
 ## API
 
-```python
+```text
 # Constants
 fnv1a64(data: bytes) -> int   # FNV-1a 64-bit hash
 

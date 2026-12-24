@@ -35,6 +35,12 @@ class TestCommands(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stderr)
             self.assertIn("Auto-retired: ['BROKEN']", out.stdout)
 
+    def test_state_and_report_print(self):
+        with tempfile.TemporaryDirectory() as d:
+            for cmd in ("run", "report", "state"):
+                out = run("-m", "quilt_cowboy.cowboy", cmd, "--state-dir", d)
+                self.assertEqual(out.returncode, 0, f"{cmd}: {out.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -418,7 +418,6 @@ def main():
         if args.bus_log:
             # Replay mode: load events from JSONL and republish
             print(f"Replaying {args.bus_log}...")
-            import json
             n = 0
             with open(args.bus_log) as f:
                 for line in f:
